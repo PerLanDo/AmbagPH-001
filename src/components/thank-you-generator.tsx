@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react-dom';
 import {
   Dialog,
   DialogContent,
@@ -33,7 +33,7 @@ export function ThankYouGenerator({
   recipientName,
 }: ThankYouGeneratorProps) {
   const initialState: State = { message: null, errors: {}, thankYouMessage: null };
-  const [state, dispatch] = useFormState(handleGenerateThankYou, initialState);
+  const [state, dispatch] = useActionState(handleGenerateThankYou, initialState);
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
 
