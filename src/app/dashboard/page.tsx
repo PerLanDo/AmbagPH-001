@@ -1,4 +1,10 @@
-import { users, campaigns as allCampaigns, donations } from '@/lib/data';
+'use client';
+
+import {
+  users,
+  campaigns as allCampaigns,
+  donations,
+} from '@/lib/data';
 import { Campaign, Donation, User } from '@/lib/definitions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,12 +14,38 @@ import { Progress } from '@/components/ui/progress';
 import { ThankYouGenerator } from '@/components/thank-you-generator';
 import { Badge } from '@/components/ui/badge';
 import { Verified } from 'lucide-react';
+import { useUser } from '@/firebase';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function DashboardPage() {
-  // Mocking a logged-in user
-  const loggedInUser = users.find(u => u.id === 'user-1');
+  const { user: loggedInUser, isUserLoading } = useUser();
+  const router = useRouter();
 
-  if (!loggedInUser || !loggedInUser.isVerified) {
+  useEffect(() => {
+    if (!isUserLoading && !loggedInUser) {
+      router.push('/login');
+    }
+  }, [isUserLoading, loggedInUser, router]);
+
+  if (isUserLoading) {
+    return (
+      <div className="container mx-auto max-w-4xl px-4 py-12 text-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  // NOTE: The user's profile from firestore might have more info
+  // For now, we find the mock user to get avatar and name
+  const mockUser = users.find((u) => u.id === 'user-1'); // This will need to be replaced with firestore data
+
+  if (!loggedInUser) {
+    return null; // or a loading indicator, or a redirect
+  }
+  
+  // This check should use data from the user's Firestore profile in the future
+  if (mockUser && !mockUser.isVerified) {
     return (
       <div className="container mx-auto max-w-4xl px-4 py-12 text-center">
         <h1 className="text-2xl font-headline font-bold mb-4">Access Denied</h1>
@@ -24,17 +56,17 @@ export default function DashboardPage() {
     );
   }
 
-  const userCampaigns = allCampaigns.filter(c => c.creatorId === loggedInUser.id);
+  const userCampaigns = allCampaigns.filter((c) => c.creatorId === 'user-1'); // This needs to be dynamic
 
   return (
     <div className="container mx-auto max-w-7xl px-4 py-12">
       <div className="flex items-center gap-4 mb-8">
         <Avatar className="h-20 w-20">
-          <AvatarImage src={PlaceHolderImages.find(p => p.id === loggedInUser.avatarUrl)?.imageUrl} />
-          <AvatarFallback>{loggedInUser.name.charAt(0)}</AvatarFallback>
+          <AvatarImage src={PlaceHolderImages.find((p) => p.id === mockUser?.avatarUrl)?.imageUrl} />
+          <AvatarFallback>{mockUser?.name.charAt(0)}</AvatarFallback>
         </Avatar>
         <div>
-          <h1 className="text-3xl font-headline font-bold">{loggedInUser.name}</h1>
+          <h1 className="text-3xl font-headline font-bold">{mockUser?.name}</h1>
           <div className="flex items-center gap-2 text-blue-500">
             <Verified className="h-5 w-5" />
             <p className="font-semibold">Verified Recipient</p>
@@ -50,7 +82,7 @@ export default function DashboardPage() {
         <CardContent className="space-y-8">
           {userCampaigns.length > 0 ? (
             userCampaigns.map(campaign => (
-              <CampaignManager key={campaign.id} campaign={campaign} recipient={loggedInUser} />
+              <CampaignManager key={campaign.id} campaign={campaign} recipient={mockUser!} />
             ))
           ) : (
             <p className="text-muted-foreground text-center py-8">You have not created any campaigns yet.</p>
