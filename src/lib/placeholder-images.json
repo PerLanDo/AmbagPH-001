@@ -1,3 +1,94 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-1",
+      "description": "A group of happy children in the Philippines.",
+      "imageUrl": "https://picsum.photos/seed/100/1920/1080",
+      "imageHint": "community children"
+    },
+    {
+      "id": "campaign-health-1",
+      "description": "A doctor checking a patient's health.",
+      "imageUrl": "https://picsum.photos/seed/101/600/400",
+      "imageHint": "medical checkup"
+    },
+    {
+      "id": "campaign-education-1",
+      "description": "A child studying with books.",
+      "imageUrl": "https://picsum.photos/seed/102/600/400",
+      "imageHint": "child studying"
+    },
+    {
+      "id": "campaign-livelihood-1",
+      "description": "A small business owner in their shop.",
+      "imageUrl": "https://picsum.photos/seed/103/600/400",
+      "imageHint": "small business"
+    },
+    {
+      "id": "campaign-community-1",
+      "description": "Community members working together on a project.",
+      "imageUrl": "https://picsum.photos/seed/104/600/400",
+      "imageHint": "community project"
+    },
+    {
+      "id": "campaign-disaster-1",
+      "description": "Volunteers distributing relief goods.",
+      "imageUrl": "https://picsum.photos/seed/105/600/400",
+      "imageHint": "disaster relief"
+    },
+    {
+      "id": "campaign-environment-1",
+      "description": "People planting trees in a field.",
+      "imageUrl": "https://picsum.photos/seed/106/600/400",
+      "imageHint": "tree planting"
+    },
+    {
+      "id": "user-avatar-1",
+      "description": "Avatar of Maria.",
+      "imageUrl": "https://picsum.photos/seed/201/100/100",
+      "imageHint": "woman portrait"
+    },
+    {
+      "id": "user-avatar-2",
+      "description": "Avatar of Juan.",
+      "imageUrl": "https://picsum.photos/seed/202/100/100",
+      "imageHint": "man portrait"
+    },
+    {
+      "id": "user-avatar-3",
+      "description": "Avatar of Ana.",
+      "imageUrl": "https://picsum.photos/seed/203/100/100",
+      "imageHint": "person smiling"
+    },
+    {
+      "id": "user-avatar-4",
+      "description": "Avatar of Luis.",
+      "imageUrl": "https://picsum.photos/seed/204/100/100",
+      "imageHint": "man face"
+    },
+    {
+      "id": "user-avatar-5",
+      "description": "Avatar of Elena.",
+      "imageUrl": "https://picsum.photos/seed/205/100/100",
+      "imageHint": "woman face"
+    },
+    {
+      "id": "user-avatar-6",
+      "description": "Avatar of Carlos.",
+      "imageUrl": "https://picsum.photos/seed/206/100/100",
+      "imageHint": "person thinking"
+    },
+    {
+      "id": "campaign-update-1",
+      "description": "A picture of newly purchased medical supplies.",
+      "imageUrl": "https://picsum.photos/seed/301/800/500",
+      "imageHint": "medical supplies"
+    },
+    {
+      "id": "campaign-update-2",
+      "description": "A picture of a student receiving a scholarship certificate.",
+      "imageUrl": "https://picsum.photos/seed/302/800/500",
+      "imageHint": "student award"
+    }
+  ]
 }

@@ -1,0 +1,91 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { campaignCategories, campaignRegions } from "@/lib/data";
+import { Upload } from "lucide-react";
+
+export default function NewCampaignPage() {
+  return (
+    <div className="container mx-auto max-w-4xl px-4 py-12">
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-headline text-3xl">Create a New Campaign</CardTitle>
+          <CardDescription>Tell your story and start raising funds for your cause.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-8">
+            <div className="space-y-2">
+              <Label htmlFor="title" className="text-lg font-semibold">Campaign Title</Label>
+              <Input id="title" placeholder="e.g., Help Rebuild Our Local School" />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="story" className="text-lg font-semibold">Your Story</Label>
+              <Textarea id="story" placeholder="Share the details of your campaign. Be specific and personal." rows={10} />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="space-y-2">
+                <Label htmlFor="target" className="text-lg font-semibold">Target Amount (PHP)</Label>
+                <Input id="target" type="number" placeholder="e.g., 50000" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="category" className="text-lg font-semibold">Category</Label>
+                 <Select>
+                  <SelectTrigger id="category">
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {campaignCategories.filter(c => c !== 'All').map(category => (
+                      <SelectItem key={category} value={category.toLowerCase()}>{category}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="region" className="text-lg font-semibold">Region</Label>
+                 <Select>
+                  <SelectTrigger id="region">
+                    <SelectValue placeholder="Select your region" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {campaignRegions.filter(r => r !== 'All').map(region => (
+                      <SelectItem key={region} value={region.toLowerCase()}>{region}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="multimedia" className="text-lg font-semibold">Upload Photos or Videos</Label>
+              <div className="flex items-center justify-center w-full">
+                  <Label
+                      htmlFor="dropzone-file"
+                      className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-accent hover:bg-accent/80"
+                  >
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                          <Upload className="w-8 h-8 mb-4 text-muted-foreground" />
+                          <p className="mb-2 text-sm text-muted-foreground">
+                              <span className="font-semibold">Click to upload</span> or drag and drop
+                          </p>
+                          <p className="text-xs text-muted-foreground">SVG, PNG, JPG or MP4 (MAX. 800x400px)</p>
+                      </div>
+                      <Input id="dropzone-file" type="file" className="hidden" />
+                  </Label>
+              </div> 
+            </div>
+
+            <div className="flex justify-end pt-4">
+              <Button type="submit" size="lg">Submit Campaign for Review</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
