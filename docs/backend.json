@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user profile, either a donor or a recipient.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "userType": {
+          "type": "string",
+          "description": "Type of user: donor or recipient.",
+          "format": "string"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "User's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "User's last name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "User's phone number."
+        },
+        "profilePicture": {
+          "type": "string",
+          "description": "URL of the user's profile picture.",
+          "format": "uri"
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates whether the user is verified (recipient only)."
+        },
+        "verificationDocumentUrl": {
+          "type": "string",
+          "description": "URL of the uploaded verification document (recipient only).",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "userType",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    },
+    "DonationCampaign": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DonationCampaign",
+      "type": "object",
+      "description": "Represents a donation campaign created by a recipient.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the DonationCampaign entity."
+        },
+        "recipientId": {
+          "type": "string",
+          "description": "Reference to UserProfile (recipient) who created the campaign. (Relationship: UserProfile 1:N DonationCampaign)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the donation campaign."
+        },
+        "story": {
+          "type": "string",
+          "description": "Detailed story/description of the campaign."
+        },
+        "targetAmount": {
+          "type": "number",
+          "description": "Target amount to be raised for the campaign."
+        },
+        "currentAmount": {
+          "type": "number",
+          "description": "Current amount raised for the campaign."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the campaign (e.g., Health, Education)."
+        },
+        "region": {
+          "type": "string",
+          "description": "Region where the campaign is based."
+        },
+        "mediaUrls": {
+          "type": "array",
+          "description": "URLs of multimedia (photos/videos) associated with the campaign.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the campaign was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "recipientId",
+        "title",
+        "story",
+        "targetAmount",
+        "category",
+        "region"
+      ]
+    },
+    "Donation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Donation",
+      "type": "object",
+      "description": "Represents a donation made to a campaign.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Donation entity."
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Reference to DonationCampaign. (Relationship: DonationCampaign 1:N Donation)"
+        },
+        "donorId": {
+          "type": "string",
+          "description": "Reference to UserProfile (donor) who made the donation. (Relationship: UserProfile 1:N Donation)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount donated."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment method used for the donation (e.g., GCash, PayPal)."
+        },
+        "transactionId": {
+          "type": "string",
+          "description": "Transaction ID from the payment gateway."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Indicates if the donor wishes to remain anonymous."
+        },
+        "donationDate": {
+          "type": "string",
+          "description": "Date and time of the donation.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "campaignId",
+        "donorId",
+        "amount",
+        "paymentMethod",
+        "transactionId"
+      ]
+    },
+    "CampaignUpdate": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CampaignUpdate",
+      "type": "object",
+      "description": "Represents an update posted by the recipient for a campaign.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CampaignUpdate entity."
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Reference to DonationCampaign. (Relationship: DonationCampaign 1:N CampaignUpdate)"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text content of the update."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "URL of the photo associated with the update (optional).",
+          "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the update was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "campaignId",
+        "text"
+      ]
+    },
+    "Comment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Comment",
+      "type": "object",
+      "description": "Represents a comment posted on a campaign.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Comment entity."
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Reference to DonationCampaign. (Relationship: DonationCampaign 1:N Comment)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to UserProfile who posted the comment. (Relationship: UserProfile 1:N Comment)"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text content of the comment."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the comment was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "campaignId",
+        "userId",
+        "text"
+      ]
+    },
+    "ThankYouNote": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ThankYouNote",
+      "type": "object",
+      "description": "Represents a personalized thank-you note generated for a donor.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ThankYouNote entity."
+        },
+        "donationId": {
+          "type": "string",
+          "description": "Reference to Donation. (Relationship: Donation 1:1 ThankYouNote)"
+        },
+        "recipientId": {
+          "type": "string",
+          "description": "Reference to UserProfile of the recipient who created the note. (Relationship: UserProfile 1:N ThankYouNote)"
+        },
+        "donorId": {
+          "type": "string",
+          "description": "Reference to UserProfile of the donor who will receive the note. (Relationship: UserProfile 1:N ThankYouNote)"
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the personalized thank-you message. Generated by AI tool."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the thank-you note was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "donationId",
+        "recipientId",
+        "donorId",
+        "message"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/userProfiles/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information. Only the user can read/write their own profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/userProfiles/{recipientId}/donationCampaigns/{campaignId}",
+        "definition": {
+          "entityName": "DonationCampaign",
+          "schema": {
+            "$ref": "#/backend/entities/DonationCampaign"
+          },
+          "description": "Stores donation campaigns created by recipients. Includes recipientId for ownership.",
+          "params": [
+            {
+              "name": "recipientId",
+              "description": "The unique ID of the recipient (user)."
+            },
+            {
+              "name": "campaignId",
+              "description": "The unique ID of the donation campaign."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}",
+        "definition": {
+          "entityName": "Donation",
+          "schema": {
+            "$ref": "#/backend/entities/Donation"
+          },
+          "description": "Stores donations made to a specific campaign. Inherits recipientId and campaignId for authorization independence.",
+          "params": [
+            {
+              "name": "recipientId",
+              "description": "The unique ID of the recipient (user). Denormalized for authorization."
+            },
+            {
+              "name": "campaignId",
+              "description": "The unique ID of the donation campaign. Denormalized for authorization."
+            },
+            {
+              "name": "donationId",
+              "description": "The unique ID of the donation."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}",
+        "definition": {
+          "entityName": "CampaignUpdate",
+          "schema": {
+            "$ref": "#/backend/entities/CampaignUpdate"
+          },
+          "description": "Stores updates posted by the recipient for a campaign. Inherits recipientId and campaignId for authorization independence.",
+          "params": [
+            {
+              "name": "recipientId",
+              "description": "The unique ID of the recipient (user). Denormalized for authorization."
+            },
+            {
+              "name": "campaignId",
+              "description": "The unique ID of the donation campaign. Denormalized for authorization."
+            },
+            {
+              "name": "updateId",
+              "description": "The unique ID of the campaign update."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}",
+        "definition": {
+          "entityName": "Comment",
+          "schema": {
+            "$ref": "#/backend/entities/Comment"
+          },
+          "description": "Stores comments posted on a campaign. Inherits recipientId and campaignId for authorization independence.",
+          "params": [
+            {
+              "name": "recipientId",
+              "description": "The unique ID of the recipient (user). Denormalized for authorization."
+            },
+            {
+              "name": "campaignId",
+              "description": "The unique ID of the donation campaign. Denormalized for authorization."
+            },
+            {
+              "name": "commentId",
+              "description": "The unique ID of the comment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}",
+        "definition": {
+          "entityName": "ThankYouNote",
+          "schema": {
+            "$ref": "#/backend/entities/ThankYouNote"
+          },
+          "description": "Stores thank you notes generated for donors. Inherits recipientId, campaignId, and donationId for authorization independence.",
+          "params": [
+            {
+              "name": "recipientId",
+              "description": "The unique ID of the recipient (user). Denormalized for authorization."
+            },
+            {
+              "name": "campaignId",
+              "description": "The unique ID of the donation campaign. Denormalized for authorization."
+            },
+            {
+              "name": "donationId",
+              "description": "The unique ID of the donation."
+            },
+            {
+              "name": "thankYouNoteId",
+              "description": "The unique ID of the thank you note."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support AmbagPH's core features, focusing on user profiles, donation campaigns, donations, campaign updates, comments, and thank-you notes. It emphasizes security, scalability, and ease of debugging. The structure uses path-based ownership for user-related data and denormalization to maintain authorization independence.\n\n*   **User Profiles:** User profiles are stored in a `userProfiles` collection. Since only the user themselves should be able to read or write their profile data, path-based ownership is used, although we will store all users in a single collection.\n*   **Donation Campaigns:** Donation campaigns are stored under the recipient's profile using a subcollection called `donationCampaigns`. This enforces clear ownership and simplifies security rules.\n*   **Donations:** Donations are stored as a subcollection of the respective donation campaign (`/userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}`). This structure facilitates querying donations for a specific campaign and maintains a clear hierarchy.\n*   **Campaign Updates and Comments:**  Similar to donations, campaign updates and comments are stored as subcollections under the respective campaign (`/userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}` and `/userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}`).\n*   **ThankYouNotes:** Thank-you notes are stored as a subcollection of donations (`/userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}`). This ensures that each thank-you note is directly associated with a donation.\n\n**Authorization Independence (Denormalization):** All subcollections like `donations`, `updates`, `comments`, and `thankYouNotes` inherit the `recipientId` from the parent `donationCampaign`. This denormalization allows security rules to validate ownership without needing to perform `get()` operations, ensuring atomic operations and easier debugging.\n\n**QAPs (Rules are Not Filters):**\n\n*   The structure supports secure `list` operations by segregating data based on ownership and campaign association. For example, listing donations is always scoped to a specific campaign, which prevents unauthorized access to donations across different campaigns.\n*   The use of hierarchical paths (`/userProfiles/{recipientId}/donationCampaigns/{campaignId}/...`) ensures that listing operations are always within the context of a user and their campaigns, providing a natural and secure filtering mechanism."
+  }
+}

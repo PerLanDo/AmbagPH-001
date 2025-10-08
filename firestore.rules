@@ -1,0 +1,233 @@
+/**
+ * @file Firestore Security Rules for AmbagPH.
+ *
+ * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles and their related data (campaigns, donations, updates, comments, and thank-you notes).
+ * Access is granted based on the authenticated user's ID matching the resource owner's ID.  Read access defaults to owner-only unless otherwise specified.
+ *
+ * @data_structure
+ * - /userProfiles/{userId}: Stores individual user profiles.
+ * - /userProfiles/{recipientId}/donationCampaigns/{campaignId}: Stores donation campaigns created by recipients.
+ * - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}: Stores donations made to a campaign.
+ * - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}: Stores updates for a campaign.
+ * - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}: Stores comments on a campaign.
+ * - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}: Stores thank you notes for a donation.
+ *
+ * @key_security_decisions
+ * - User profiles are private and accessible only to the owning user.
+ * - All campaign-related data is accessible only to the campaign owner (recipient).
+ * - No listing of user profiles is allowed to prevent data leakage.
+ *
+ * @denormalization_for_authorization All subcollections (donations, updates, comments, thankYouNotes) inherit the recipientId and campaignId from the parent donationCampaign. This denormalization allows security rules to validate ownership without needing to perform `get()` operations.
+ *
+ * @structural_segregation All data is nested under user-specific paths to enforce ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile documents. Only the user can read/write their own profile.
+     * @path /userProfiles/{userId}
+     * @allow (create) - User 'abc' can create their profile if request.auth.uid == 'abc' and the document contains id == 'abc'.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete their profile if request.auth.uid == 'abc'.
+     * @deny (create) - User 'def' cannot create a profile with ID 'abc'.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete user 'abc's profile.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{userId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Self-Creation
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+
+      allow get: if isOwner(userId);
+      allow list: if false; // Prevent listing of all user profiles
+
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id; // Enforce immutability of id
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to donation campaign documents. Only the recipient can read/write their own campaigns.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}
+     * @allow (create) - User 'abc' can create a campaign under their profile (recipientId) if request.auth.uid == 'abc'.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete campaign 'xyz' if they own it (recipientId == 'abc').
+     * @deny (create) - User 'def' cannot create a campaign under user 'abc's profile.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete campaign 'xyz' owned by user 'abc'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
+
+      allow create: if isSignedIn() && isOwner(recipientId) && request.resource.data.recipientId == recipientId;
+
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+
+      allow update: if isExistingOwner(recipientId) && request.resource.data.recipientId == resource.data.recipientId; // Enforce immutability of recipientId
+      allow delete: if isExistingOwner(recipientId);
+    }
+
+    /**
+     * @description Controls access to donation documents within a campaign.  Only the recipient can manage donations to their campaigns.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}
+     * @allow (create) - User 'abc' (recipient) can allow donations to campaign 'xyz' under their profile.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete donation '123' for campaign 'xyz'.
+     * @deny (create) - User 'def' cannot add donations to campaign 'xyz' owned by user 'abc'.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete donation '123' for campaign 'xyz' owned by user 'abc'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
+
+      allow create: if isSignedIn() && isOwner(recipientId);
+
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
+    }
+
+    /**
+     * @description Controls access to campaign update documents.  Only the recipient can manage updates to their campaigns.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}
+     * @allow (create) - User 'abc' can create an update for campaign 'xyz' under their profile.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete update '456' for campaign 'xyz'.
+     * @deny (create) - User 'def' cannot add updates to campaign 'xyz' owned by user 'abc'.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete update '456' for campaign 'xyz' owned by user 'abc'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
+
+      allow create: if isSignedIn() && isOwner(recipientId);
+
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
+    }
+
+    /**
+     * @description Controls access to comment documents on a campaign. Only the recipient can manage comments on their campaigns.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}
+     * @allow (create) - User 'abc' can create a comment on campaign 'xyz' under their profile.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete comment '789' for campaign 'xyz'.
+     * @deny (create) - User 'def' cannot add comments to campaign 'xyz' owned by user 'abc'.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete comment '789' for campaign 'xyz' owned by user 'abc'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
+
+      allow create: if isSignedIn() && isOwner(recipientId);
+
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
+    }
+
+    /**
+     * @description Controls access to thank you note documents for a donation. Only the recipient can manage thank you notes for donations to their campaigns.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}
+     * @allow (create) - User 'abc' can create a thank you note for donation '123' to campaign 'xyz' under their profile.
+     * @allow (get, update, delete) - User 'abc' can read, update, or delete thank you note '012' for donation '123'.
+     * @deny (create) - User 'def' cannot add thank you notes to donation '123' owned by user 'abc'.
+     * @deny (get, update, delete) - User 'def' cannot read, update, or delete thank you note '012' for donation '123' owned by user 'abc'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId} {
+      //  Verified Identity
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Ownership
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+
+      // Ownership + Existence (for destructive operations)
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
+
+      allow create: if isSignedIn() && isOwner(recipientId);
+
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
+    }
+  }
+}
