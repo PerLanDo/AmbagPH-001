@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { notFound, useSearchParams } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -13,21 +13,19 @@ import { doc } from 'firebase/firestore';
 import { Campaign, User } from '@/lib/definitions';
 
 export default function CampaignPage({ params }: { params: { id: string } }) {
-  const searchParams = useSearchParams();
-  const userId = searchParams.get('userId');
-
   const firestore = useFirestore();
 
+  // Fetch from the top-level 'campaigns' collection
   const campaignRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !params.id) return null;
-    return doc(firestore, 'userProfiles', userId, 'donationCampaigns', params.id);
-  }, [firestore, userId, params.id]);
+    if (!firestore || !params.id) return null;
+    return doc(firestore, 'campaigns', params.id);
+  }, [firestore, params.id]);
   const { data: campaign, isLoading: isCampaignLoading } = useDoc<Campaign>(campaignRef);
 
   const creatorRef = useMemoFirebase(() => {
-    if (!firestore || !userId) return null;
-    return doc(firestore, 'userProfiles', userId);
-  }, [firestore, userId]);
+    if (!firestore || !campaign?.recipientId) return null;
+    return doc(firestore, 'userProfiles', campaign.recipientId);
+  }, [firestore, campaign]);
   const { data: creator, isLoading: isCreatorLoading } = useDoc<User>(creatorRef);
 
 

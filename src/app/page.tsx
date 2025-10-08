@@ -7,7 +7,7 @@ import { SearchAndFilter } from '@/components/search-and-filter';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collectionGroup, query } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 
 export default function Home() {
   const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-1');
@@ -15,7 +15,8 @@ export default function Home() {
 
   const campaignsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collectionGroup(firestore, 'donationCampaigns'));
+    // Query the new top-level 'campaigns' collection
+    return query(collection(firestore, 'campaigns'));
   }, [firestore]);
 
   const { data: campaigns, isLoading: areCampaignsLoading } = useCollection<Campaign>(campaignsQuery);

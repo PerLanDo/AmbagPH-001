@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent }from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,9 @@ import { Label } from "@/components/ui/label";
 import { campaignCategories, campaignRegions } from "@/lib/data";
 import { Upload, Loader2 } from "lucide-react";
 import { useAuth, useFirestore, useUser, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function NewCampaignPage() {
   const { user } = useUser();
@@ -27,7 +28,7 @@ export default function NewCampaignPage() {
   const [category, setCategory] = useState('');
   const [region, setRegion] = useState('');
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!user) {
       toast({
@@ -39,7 +40,13 @@ export default function NewCampaignPage() {
     }
     setIsLoading(true);
 
-    const newCampaign = {
+    // Create a new document in the user's subcollection to get a unique ID
+    const userCampaignsCollectionRef = collection(firestore, 'userProfiles', user.uid, 'donationCampaigns');
+    const newCampaignRef = doc(userCampaignsCollectionRef);
+    const newCampaignId = newCampaignRef.id;
+
+    const newCampaignData = {
+      id: newCampaignId,
       title,
       story,
       targetAmount: Number(targetAmount),
@@ -50,27 +57,19 @@ export default function NewCampaignPage() {
       createdAt: new Date().toISOString(),
     };
 
-    const campaignsCollectionRef = collection(firestore, 'userProfiles', user.uid, 'donationCampaigns');
-    
-    addDocumentNonBlocking(campaignsCollectionRef, newCampaign)
-      .then(() => {
-        toast({
-          title: "Campaign Created!",
-          description: "Your campaign has been submitted for review.",
-        });
-        router.push('/dashboard');
-      })
-      .catch((error) => {
-        console.error("Error creating campaign:", error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "There was a problem creating your campaign.",
-        });
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
+    // 1. Save to the user's subcollection
+    setDocumentNonBlocking(newCampaignRef, newCampaignData, {});
+
+    // 2. Save a copy to the top-level 'campaigns' collection for public discovery
+    const publicCampaignsCollectionRef = doc(firestore, 'campaigns', newCampaignId);
+    setDocumentNonBlocking(publicCampaignsCollectionRef, newCampaignData, {});
+
+    toast({
+      title: "Campaign Created!",
+      description: "Your campaign has been submitted and is now public.",
+    });
+    router.push('/dashboard');
+    setIsLoading(false);
   };
 
   return (
