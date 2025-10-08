@@ -1,8 +1,13 @@
 export type User = {
   id: string;
-  name: string;
-  avatarUrl: string; // Placeholder ID from placeholder-images.json
+  userType: 'donor' | 'recipient';
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  profilePicture?: string;
   isVerified: boolean;
+  verificationDocumentUrl?: string;
 };
 
 export type Campaign = {
@@ -13,33 +18,34 @@ export type Campaign = {
   currentAmount: number;
   category: 'Health' | 'Education' | 'Livelihood' | 'Environment' | 'Community' | 'Disaster Relief';
   region: 'Luzon' | 'Visayas' | 'Mindanao';
-  imageUrl: string; // Placeholder ID from placeholder-images.json
-  creatorId: string;
-  dateCreated: string;
+  mediaUrls?: string[];
+  recipientId: string;
+  createdAt: string;
 };
 
 export type Donation = {
   id: string;
   campaignId: string;
-  userId: string;
+  donorId: string;
   amount: number;
   isAnonymous: boolean;
-  date: string;
+  donationDate: string;
+  paymentMethod: string;
+  transactionId: string;
 };
 
 export type Update = {
   id: string;
   campaignId: string;
-  title: string;
-  content: string;
-  imageUrl?: string; // Placeholder ID from placeholder-images.json
-  date: string;
+  text: string;
+  photoUrl?: string; 
+  createdAt: string;
 };
 
 export type Comment = {
   id: string;
   campaignId: string;
   userId: string;
-  content: string;
-  date: string;
+  text: string;
+  createdAt: string;
 };
