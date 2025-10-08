@@ -1,3 +1,7 @@
+'use client';
+
+import { useState, FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -5,9 +9,70 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { campaignCategories, campaignRegions } from "@/lib/data";
-import { Upload } from "lucide-react";
+import { Upload, Loader2 } from "lucide-react";
+import { useAuth, useFirestore, useUser, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function NewCampaignPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const [title, setTitle] = useState('');
+  const [story, setStory] = useState('');
+  const [targetAmount, setTargetAmount] = useState('');
+  const [category, setCategory] = useState('');
+  const [region, setRegion] = useState('');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!user) {
+      toast({
+        variant: "destructive",
+        title: "Not Authenticated",
+        description: "You must be logged in to create a campaign.",
+      });
+      return;
+    }
+    setIsLoading(true);
+
+    const newCampaign = {
+      title,
+      story,
+      targetAmount: Number(targetAmount),
+      category,
+      region,
+      recipientId: user.uid,
+      currentAmount: 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    const campaignsCollectionRef = collection(firestore, 'userProfiles', user.uid, 'donationCampaigns');
+    
+    addDocumentNonBlocking(campaignsCollectionRef, newCampaign)
+      .then(() => {
+        toast({
+          title: "Campaign Created!",
+          description: "Your campaign has been submitted for review.",
+        });
+        router.push('/dashboard');
+      })
+      .catch((error) => {
+        console.error("Error creating campaign:", error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "There was a problem creating your campaign.",
+        });
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  };
+
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12">
       <Card>
@@ -16,31 +81,51 @@ export default function NewCampaignPage() {
           <CardDescription>Tell your story and start raising funds for your cause.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="space-y-8">
+          <form className="space-y-8" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <Label htmlFor="title" className="text-lg font-semibold">Campaign Title</Label>
-              <Input id="title" placeholder="e.g., Help Rebuild Our Local School" />
+              <Input 
+                id="title" 
+                placeholder="e.g., Help Rebuild Our Local School" 
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required 
+              />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="story" className="text-lg font-semibold">Your Story</Label>
-              <Textarea id="story" placeholder="Share the details of your campaign. Be specific and personal." rows={10} />
+              <Textarea 
+                id="story" 
+                placeholder="Share the details of your campaign. Be specific and personal." 
+                rows={10} 
+                value={story}
+                onChange={(e) => setStory(e.target.value)}
+                required
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-2">
                 <Label htmlFor="target" className="text-lg font-semibold">Target Amount (PHP)</Label>
-                <Input id="target" type="number" placeholder="e.g., 50000" />
+                <Input 
+                  id="target" 
+                  type="number" 
+                  placeholder="e.g., 50000" 
+                  value={targetAmount}
+                  onChange={(e) => setTargetAmount(e.target.value)}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category" className="text-lg font-semibold">Category</Label>
-                 <Select>
+                 <Select onValueChange={setCategory} value={category} required>
                   <SelectTrigger id="category">
                     <SelectValue placeholder="Select a category" />
                   </SelectTrigger>
                   <SelectContent>
                     {campaignCategories.filter(c => c !== 'All').map(category => (
-                      <SelectItem key={category} value={category.toLowerCase()}>{category}</SelectItem>
+                      <SelectItem key={category} value={category}>{category}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -49,13 +134,13 @@ export default function NewCampaignPage() {
 
             <div className="space-y-2">
                 <Label htmlFor="region" className="text-lg font-semibold">Region</Label>
-                 <Select>
+                 <Select onValueChange={setRegion} value={region} required>
                   <SelectTrigger id="region">
                     <SelectValue placeholder="Select your region" />
                   </SelectTrigger>
                   <SelectContent>
                     {campaignRegions.filter(r => r !== 'All').map(region => (
-                      <SelectItem key={region} value={region.toLowerCase()}>{region}</SelectItem>
+                      <SelectItem key={region} value={region}>{region}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -81,7 +166,16 @@ export default function NewCampaignPage() {
             </div>
 
             <div className="flex justify-end pt-4">
-              <Button type="submit" size="lg">Submit Campaign for Review</Button>
+              <Button type="submit" size="lg" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  'Submit Campaign for Review'
+                )}
+              </Button>
             </div>
           </form>
         </CardContent>
