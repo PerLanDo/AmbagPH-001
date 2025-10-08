@@ -1,27 +1,51 @@
+'use client';
+
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
-import { campaigns, users } from '@/lib/data';
+import { notFound, useSearchParams } from 'next/navigation';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Verified } from 'lucide-react';
+import { Verified, Loader2 } from 'lucide-react';
 import { DonationPanel } from '@/components/donation-panel';
 import { CampaignTabs } from '@/components/campaign-tabs';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { Campaign, User } from '@/lib/definitions';
 
 export default function CampaignPage({ params }: { params: { id: string } }) {
-  const campaign = campaigns.find((c) => c.id === params.id);
+  const searchParams = useSearchParams();
+  const userId = searchParams.get('userId');
+
+  const firestore = useFirestore();
+
+  const campaignRef = useMemoFirebase(() => {
+    if (!firestore || !userId || !params.id) return null;
+    return doc(firestore, 'userProfiles', userId, 'donationCampaigns', params.id);
+  }, [firestore, userId, params.id]);
+  const { data: campaign, isLoading: isCampaignLoading } = useDoc<Campaign>(campaignRef);
+
+  const creatorRef = useMemoFirebase(() => {
+    if (!firestore || !userId) return null;
+    return doc(firestore, 'userProfiles', userId);
+  }, [firestore, userId]);
+  const { data: creator, isLoading: isCreatorLoading } = useDoc<User>(creatorRef);
+
+
+  if (isCampaignLoading || isCreatorLoading) {
+    return (
+      <div className="container mx-auto max-w-7xl px-4 py-8 md:py-12 flex justify-center items-center h-[50vh]">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   if (!campaign) {
     notFound();
   }
 
-  const creator = users.find((u) => u.id === campaign.creatorId);
-  const campaignImage = PlaceHolderImages.find((img) => img.id === campaign.imageUrl);
-  const creatorAvatar = PlaceHolderImages.find((img) => img.id === creator?.avatarUrl);
-
-  const progress = (campaign.currentAmount / campaign.targetAmount) * 100;
-  const raisedAmount = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(campaign.currentAmount);
-  const targetAmount = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(campaign.targetAmount);
-
+  const campaignImage = PlaceHolderImages.find((img) => img.id === 'campaign-health-1'); // Placeholder
+  const creatorAvatar = PlaceHolderImages.find((img) => img.id === 'user-avatar-1'); // Placeholder
+  
   return (
     <div className="container mx-auto max-w-7xl px-4 py-8 md:py-12">
       <div className="mb-8">
@@ -63,12 +87,12 @@ export default function CampaignPage({ params }: { params: { id: string } }) {
              {creator && (
                  <div className="flex items-center space-x-4">
                  <Avatar className="h-16 w-16">
-                   {creatorAvatar && <AvatarImage src={creatorAvatar.imageUrl} alt={creator.name} />}
-                   <AvatarFallback>{creator.name.charAt(0)}</AvatarFallback>
+                   {creatorAvatar && <AvatarImage src={creatorAvatar.imageUrl} alt={`${creator.firstName} ${creator.lastName}`} />}
+                   <AvatarFallback>{creator.firstName?.charAt(0)}</AvatarFallback>
                  </Avatar>
                  <div>
                    <div className="flex items-center gap-2">
-                     <p className="font-semibold text-lg">{creator.name}</p>
+                     <p className="font-semibold text-lg">{`${creator.firstName} ${creator.lastName}`}</p>
                      {creator.isVerified && (
                         <span className="flex items-center text-blue-500" title="Verified Recipient">
                             <Verified className="h-5 w-5" />

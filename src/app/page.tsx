@@ -1,14 +1,24 @@
+'use client';
 import Image from 'next/image';
-import { HandHeart, Target, GraduationCap, Hospital } from 'lucide-react';
-import { campaigns } from '@/lib/data';
+import { HandHeart, Target, GraduationCap, Loader2 } from 'lucide-react';
+import { Campaign } from '@/lib/definitions';
 import { CampaignCard } from '@/components/campaign-card';
 import { SearchAndFilter } from '@/components/search-and-filter';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collectionGroup, query } from 'firebase/firestore';
 
 export default function Home() {
-  const featuredCampaigns = campaigns.slice(0, 6);
   const heroImage = PlaceHolderImages.find((img) => img.id === 'hero-1');
+  const firestore = useFirestore();
+
+  const campaignsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collectionGroup(firestore, 'donationCampaigns'));
+  }, [firestore]);
+
+  const { data: campaigns, isLoading: areCampaignsLoading } = useCollection<Campaign>(campaignsQuery);
 
   return (
     <div className="flex flex-col">
@@ -80,14 +90,28 @@ export default function Home() {
           
           <SearchAndFilter />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-12">
-            {featuredCampaigns.map((campaign) => (
-              <CampaignCard key={campaign.id} campaign={campaign} />
-            ))}
-          </div>
-          <div className="text-center mt-12">
-            <Button variant="outline">View All Campaigns</Button>
-          </div>
+          {areCampaignsLoading ? (
+             <div className="text-center py-12">
+                <Loader2 className="mx-auto h-8 w-8 animate-spin" />
+                <p className="mt-2 text-muted-foreground">Loading campaigns...</p>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-12">
+                {campaigns?.slice(0,6).map((campaign) => (
+                  <CampaignCard key={campaign.id} campaign={campaign} />
+                ))}
+              </div>
+               {(!campaigns || campaigns.length === 0) && (
+                <p className="text-center text-muted-foreground py-12">No campaigns found. Be the first to create one!</p>
+              )}
+              {campaigns && campaigns.length > 6 && (
+                 <div className="text-center mt-12">
+                    <Button variant="outline">View All Campaigns</Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
     </div>
