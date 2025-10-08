@@ -1,200 +1,205 @@
 /**
-  * @description This ruleset enforces a strict user-ownership model for user profiles and a nested ownership model for campaigns, donations, updates, comments, and thank-you notes.
-  * @dataStructure Data is nested under /userProfiles/{userId}, with subcollections for donation campaigns, donations, updates, comments, and thank-you notes.
-  * @keySecurityDecisions User listing is not allowed. All writes are protected by ownership checks. Data required for authorization is denormalized to avoid costly `get()` calls.
-  * @denormalizationForAuthorization All subcollections inherit the `recipientId` and `campaignId` from parent documents to simplify authorization checks and avoid `get()` calls.
-  * @structuralSegregation User data is segregated into private user subcollections to prevent accidental public exposure.
-  */
- 
-
- rules_version = '2';
- service cloud.firestore {
+ * @fileoverview Firestore Security Rules for AmbagPH (Prototyping Mode)
+ *
+ * Core Philosophy:
+ * This ruleset prioritizes rapid prototyping by focusing on strict authorization
+ * while relaxing data validation.  It enforces user-ownership for most data,
+ * but avoids complex schema checks to allow for faster iteration.
+ *
+ * Data Structure:
+ * - User profiles are stored in `/userProfiles/{userId}`.
+ * - Donation campaigns are stored under the recipient's profile in
+ *   `/userProfiles/{recipientId}/donationCampaigns/{campaignId}`.
+ * - Donations, updates, comments, and thank-you notes are stored as
+ *   subcollections of campaigns and donations, inheriting `recipientId` and
+ *   `campaignId` for authorization independence.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed.
+ * - Data validation is minimized for rapid prototyping.
+ * - All write operations are strictly controlled by authorization checks.
+ *
+ * Denormalization for Authorization:
+ * The `recipientId` and `campaignId` are inherited by subcollections to
+ * enable authorization checks without additional `get()` calls, improving
+ * performance and security.
+ *
+ * Structural Segregation:
+ * The data is structured to keep private user data separate from potentially
+ * public campaign data, allowing for more granular control over read access.
+ */
+rules_version = '2';
+service cloud.firestore {
   match /databases/{database}/documents {
- 
 
-  /**
-   * @description Enforces that only the user can read/write their own profile.
-   * @path /userProfiles/{userId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {userId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {userId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{userId} {
-    function isSignedIn() {
-     return request.auth != null;
+    /**
+     * @description Manages access to user profile information.
+     * @path /userProfiles/{userId}
+     * @allow (create) - Authenticated user can create their own profile if the userId matches their auth.uid.
+     * @allow (get, update, delete) - Authenticated user can read, update or delete their own profile if the userId matches their auth.uid.
+     * @deny (list) - Listing all user profiles is not allowed.
+     * @deny (create) - Creation is denied if the userId does not match the request.auth.uid.
+     * @deny (update, delete) - Updating or deleting another user's profile is not allowed.
+     * @principle Enforces document ownership for user profiles.
+     */
+    match /userProfiles/{userId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
- 
 
-    function isOwner(userId) {
-     return isSignedIn() && request.auth.uid == userId;
+    /**
+     * @description Manages donation campaigns created by recipients.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}
+     * @allow (create) - Recipient can create a campaign under their profile.
+     * @allow (get, list, update, delete) - Recipient can read, list, update, or delete their own campaigns.
+     * @deny (create) - Creation is denied if the recipientId does not match the request.auth.uid.
+     * @deny (update, delete) - Updating or deleting another user's campaign is not allowed.
+     * @principle Enforces document ownership for donation campaigns.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource.data != null;
+      }
+
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(recipientId);
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
- 
 
-    function isExistingOwner(userId) {
-     return isOwner(userId) && resource != null;
+    /**
+     * @description Manages donations made to a specific campaign.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}
+     * @allow (create) - Any authenticated user can create a donation for a campaign.
+     * @allow (get, list) - Donations can be read and listed by anyone.
+     * @allow (update, delete) - Only the campaign owner can update or delete a donation.
+     * @deny (update, delete) - Updating or deleting another user's donation is not allowed.
+     * @principle Grants read access to all, restricts write access to the campaign owner.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isCampaignOwner(recipientId) {
+        return get(/databases/$(database)/documents/userProfiles/$(recipientId)/donationCampaigns/$(campaignId)).data.recipientId == request.auth.uid;
+      }
+      function isExistingCampaignOwner(recipientId) {
+        return isCampaignOwner(recipientId) && resource.data != null;
+      }
+
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isExistingCampaignOwner(recipientId);
+      allow delete: if isExistingCampaignOwner(recipientId);
     }
- 
 
-    allow get: if isOwner(userId);
-    allow list: if false;
-    allow create: if isOwner(userId);
-    allow update: if isExistingOwner(userId);
-    allow delete: if isExistingOwner(userId);
-   }
- 
+    /**
+     * @description Manages updates posted by the recipient for a campaign.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}
+     * @allow (create) - Recipient can create an update for their campaign.
+     * @allow (get, list) - Updates can be read and listed by anyone.
+     * @allow (update, delete) - Only the campaign owner can update or delete an update.
+     * @deny (update, delete) - Updating or deleting another user's update is not allowed.
+     * @principle Grants read access to all, restricts write access to the campaign owner.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isCampaignOwner(recipientId) {
+        return get(/databases/$(database)/documents/userProfiles/$(recipientId)/donationCampaigns/$(campaignId)).data.recipientId == request.auth.uid;
+      }
+      function isExistingCampaignOwner(recipientId) {
+        return isCampaignOwner(recipientId) && resource.data != null;
+      }
 
-  /**
-   * @description Enforces that only the recipient can manage their donation campaigns.
-   * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {recipientId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {recipientId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{recipientId}/donationCampaigns/{campaignId} {
-    function isSignedIn() {
-     return request.auth != null;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isCampaignOwner(recipientId);
+      allow update: if isExistingCampaignOwner(recipientId);
+      allow delete: if isExistingCampaignOwner(recipientId);
     }
- 
 
-    function isOwner(recipientId) {
-     return isSignedIn() && request.auth.uid == recipientId;
+    /**
+     * @description Manages comments posted on a campaign.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}
+     * @allow (create) - Any authenticated user can create a comment on a campaign.
+     * @allow (get, list) - Comments can be read and listed by anyone.
+     * @allow (update, delete) - Only the comment owner or campaign owner can update or delete a comment.
+     * @deny (update, delete) - Updating or deleting another user's comment is not allowed.
+     * @principle Grants read access to all, restricts write access to comment or campaign owner.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+       function isCommentOwner(commentId) {
+        return get(/databases/$(database)/documents/userProfiles/$(recipientId)/donationCampaigns/$(campaignId)/comments/$(commentId)).data.userId == request.auth.uid;
+      }
+      function isCampaignOwner(recipientId) {
+        return get(/databases/$(database)/documents/userProfiles/$(recipientId)/donationCampaigns/$(campaignId)).data.recipientId == request.auth.uid;
+      }
+      function isExistingCampaignOwner(recipientId) {
+        return isCampaignOwner(recipientId) && resource.data != null;
+      }
+      function isExistingCommentOwner(commentId) {
+        return isCommentOwner(commentId) && resource.data != null;
+      }
+
+
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isExistingCampaignOwner(recipientId) || isExistingCommentOwner(commentId);
+      allow delete: if isExistingCampaignOwner(recipientId) || isExistingCommentOwner(commentId);
     }
- 
 
-    function isExistingOwner(recipientId) {
-     return isOwner(recipientId) && resource != null;
+    /**
+     * @description Manages thank you notes generated for donors.
+     * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}
+     * @allow (create) - Recipient can create a thank you note for a donation.
+     * @allow (get, list) - Thank you notes can be read and listed by anyone.
+     * @allow (update, delete) - Only the campaign owner can update or delete a thank you note.
+     * @deny (update, delete) - Updating or deleting another user's thank you note is not allowed.
+     * @principle Grants read access to all, restricts write access to the campaign owner.
+     */
+    match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function isCampaignOwner(recipientId) {
+        return get(/databases/$(database)/documents/userProfiles/$(recipientId)/donationCampaigns/$(campaignId)).data.recipientId == request.auth.uid;
+      }
+      function isExistingCampaignOwner(recipientId) {
+        return isCampaignOwner(recipientId) && resource.data != null;
+      }
+
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isCampaignOwner(recipientId);
+      allow update: if isExistingCampaignOwner(recipientId);
+      allow delete: if isExistingCampaignOwner(recipientId);
     }
- 
-
-    allow get: if isOwner(recipientId);
-    allow list: if isOwner(recipientId);
-    allow create: if isOwner(recipientId);
-    allow update: if isExistingOwner(recipientId);
-    allow delete: if isExistingOwner(recipientId);
-   }
- 
-
-  /**
-   * @description Enforces that only the recipient (owner of the campaign) can manage donations to their campaign.
-   * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {recipientId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {recipientId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId} {
-    function isSignedIn() {
-     return request.auth != null;
-    }
- 
-
-    function isOwner(recipientId) {
-     return isSignedIn() && request.auth.uid == recipientId;
-    }
- 
-
-    function isExistingOwner(recipientId) {
-     return isOwner(recipientId) && resource != null;
-    }
- 
-
-    allow get: if isOwner(recipientId);
-    allow list: if isOwner(recipientId);
-    allow create: if isOwner(recipientId);
-    allow update: if isExistingOwner(recipientId);
-    allow delete: if isExistingOwner(recipientId);
-   }
- 
-
-  /**
-   * @description Enforces that only the recipient can post updates to their campaign.
-   * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {recipientId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {recipientId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId} {
-    function isSignedIn() {
-     return request.auth != null;
-    }
- 
-
-    function isOwner(recipientId) {
-     return isSignedIn() && request.auth.uid == recipientId;
-    }
- 
-
-    function isExistingOwner(recipientId) {
-     return isOwner(recipientId) && resource != null;
-    }
- 
-
-    allow get: if isOwner(recipientId);
-    allow list: if isOwner(recipientId);
-    allow create: if isOwner(recipientId);
-    allow update: if isExistingOwner(recipientId);
-    allow delete: if isExistingOwner(recipientId);
-   }
- 
-
-  /**
-   * @description Enforces that only the recipient can manage comments on their campaign.
-   * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {recipientId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {recipientId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId} {
-    function isSignedIn() {
-     return request.auth != null;
-    }
- 
-
-    function isOwner(recipientId) {
-     return isSignedIn() && request.auth.uid == recipientId;
-    }
- 
-
-    function isExistingOwner(recipientId) {
-     return isOwner(recipientId) && resource != null;
-    }
- 
-
-    allow get: if isOwner(recipientId);
-    allow list: if isOwner(recipientId);
-    allow create: if isOwner(recipientId);
-    allow update: if isExistingOwner(recipientId);
-    allow delete: if isExistingOwner(recipientId);
-   }
- 
-
-  /**
-   * @description Enforces that only the recipient can manage thank you notes for donations to their campaign.
-   * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}
-   * @allow (create, update, delete, get) - Authenticated user with UID matching {recipientId}
-   * @deny (create, update, delete, get) - Authenticated user with UID not matching {recipientId}
-   * @principle Enforces document ownership for writes.
-   */
-   match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId} {
-    function isSignedIn() {
-     return request.auth != null;
-    }
- 
-
-    function isOwner(recipientId) {
-     return isSignedIn() && request.auth.uid == recipientId;
-    }
- 
-
-    function isExistingOwner(recipientId) {
-     return isOwner(recipientId) && resource != null;
-    }
- 
-
-    allow get: if isOwner(recipientId);
-    allow list: if isOwner(recipientId);
-    allow create: if isOwner(recipientId);
-    allow update: if isExistingOwner(recipientId);
-    allow delete: if isExistingOwner(recipientId);
-   }
   }
- }
+}
