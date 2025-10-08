@@ -8,10 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useAuth, useFirestore, useUser, setDocumentNonBlocking } from '@/firebase';
-import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
+import { initiateEmailSignUpAndVerify } from '@/firebase/non-blocking-login';
 import { doc } from 'firebase/firestore';
-import { FormEvent, useEffect } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
 
 export default function SignupPage() {
   const auth = useAuth();
@@ -19,6 +20,8 @@ export default function SignupPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -28,6 +31,7 @@ export default function SignupPage() {
 
   const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setIsLoading(true);
     const formData = new FormData(event.currentTarget);
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
@@ -37,30 +41,48 @@ export default function SignupPage() {
     const [firstName, ...lastNameParts] = fullName.split(' ');
     const lastName = lastNameParts.join(' ');
 
-    initiateEmailSignUp(auth, email, password);
+    initiateEmailSignUpAndVerify(auth, email, password);
 
-    // This is not ideal, but we need to wait for the user to be created
-    // to get the UID. A better solution would use auth triggers.
     const unsubscribe = auth.onAuthStateChanged((newUser) => {
       if (newUser) {
-        unsubscribe();
+        unsubscribe(); // Stop listening to auth state changes
         const userProfile = {
+          id: newUser.uid,
           userType,
           firstName,
           lastName,
           email: newUser.email,
           phone: '',
           profilePicture: '',
-          isVerified: userType === 'donor', // Donors are auto-verified for now
+          isVerified: userType === 'donor', // Donors are auto-verified
         };
         const userDocRef = doc(firestore, 'userProfiles', newUser.uid);
+        
         setDocumentNonBlocking(userDocRef, userProfile, { merge: true });
+
         toast({
           title: 'Account Created!',
-          description: "We're redirecting you to your dashboard.",
+          description: "A verification link has been sent to your email. Please verify to log in.",
         });
+
+        // Sign the user out so they have to verify before logging in.
+        auth.signOut();
+        setIsLoading(false);
+        router.push('/login');
       }
     });
+
+     // Handle signup errors that might occur before onAuthStateChanged fires
+     setTimeout(() => {
+        if (isLoading) {
+            setIsLoading(false);
+            toast({
+                variant: 'destructive',
+                title: 'Signup Failed',
+                description: 'Something went wrong. Please try again.',
+            });
+        }
+    }, 10000); // 10-second timeout
   };
 
   return (
@@ -106,8 +128,8 @@ export default function SignupPage() {
               </p>
             </div>
 
-            <Button type="submit" className="w-full">
-              Create an account
+            <Button type="submit" className="w-full" disabled={isLoading}>
+               {isLoading ? <Loader2 className="animate-spin" /> : 'Create an account'}
             </Button>
             <Button variant="outline" className="w-full" disabled>
               Sign up with Google

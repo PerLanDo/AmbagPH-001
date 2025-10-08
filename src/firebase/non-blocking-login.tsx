@@ -3,6 +3,7 @@ import {
   Auth, // Import Auth type for type hinting
   signInAnonymously,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   // Assume getAuth and app are initialized elsewhere
 } from 'firebase/auth';
@@ -20,6 +21,20 @@ export function initiateEmailSignUp(authInstance: Auth, email: string, password:
   createUserWithEmailAndPassword(authInstance, email, password);
   // Code continues immediately. Auth state change is handled by onAuthStateChanged listener.
 }
+
+/** Initiate email/password sign-up and send verification email (non-blocking). */
+export function initiateEmailSignUpAndVerify(authInstance: Auth, email: string, password: string): void {
+  createUserWithEmailAndPassword(authInstance, email, password)
+    .then((userCredential) => {
+      // Send verification email
+      sendEmailVerification(userCredential.user);
+    })
+    .catch((error) => {
+      // Errors are handled by onAuthStateChanged or global error handlers if needed
+      console.error("Error during sign-up or sending verification email:", error);
+    });
+}
+
 
 /** Initiate email/password sign-in (non-blocking). */
 export function initiateEmailSignIn(authInstance: Auth, email: string, password: string): void {
