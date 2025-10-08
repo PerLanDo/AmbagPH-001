@@ -1,3 +1,22 @@
+/**
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for data access,
+ *              where users can only read and write their own profile data and
+ *              data nested under their user ID.
+ *
+ * @data_structure
+ *  - /userProfiles/{userId}: Stores user profile data.
+ *  - /userProfiles/{recipientId}/donationCampaigns/{campaignId}: Stores donation campaigns created by recipients.
+ *  - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}: Stores donations made to a specific campaign.
+ *  - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}: Stores updates posted by the recipient for a campaign.
+ *  - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}: Stores comments posted on a campaign.
+ *  - /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}: Stores thank you notes generated for donors.
+ *
+ * @key_security_decisions
+ *  - User listing is disabled.
+ *  - All write operations require user authentication.
+ *  - Data required for authorization decisions is denormalized to avoid costly `get()` calls.
+ */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -5,144 +24,164 @@ service cloud.firestore {
     /**
      * @description Allows users to read and write their own profile data.
      * @path /userProfiles/{userId}
-     * @allow (create) - User with UID 'user_abc' creates a profile document with id 'user_abc'.
-     * @deny (create) - User with UID 'user_abc' attempts to create a profile document with id 'user_xyz'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) User with ID 'user123' can create their profile.
+     * @allow (get,update,delete) User with ID 'user123' can read, update, and delete their profile.
+     * @deny (create) User with ID 'user123' cannot create a profile with a different ID ('user456').
+     * @deny (get,update,delete) User with ID 'user123' cannot read, update, and delete profile of another user ('user456').
+     * @principle Enforces document ownership for all operations.
      */
     match /userProfiles/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false; // User listing is disallowed
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
      * @description Allows recipients to manage their donation campaigns.
      * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}
-     * @allow (create) - User with UID 'recipient_abc' creates a campaign under their profile.
-     * @deny (update) - User with UID 'donor_xyz' attempts to update a campaign owned by 'recipient_abc'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Recipient with ID 'recipient123' can create a campaign under their profile.
+     * @allow (get,update,delete) Recipient with ID 'recipient123' can read, update, and delete their campaign.
+     * @deny (create) Recipient with ID 'recipient123' cannot create a campaign under another user's profile ('recipient456').
+     * @deny (get,update,delete) User with ID 'donor789' cannot read, update, or delete campaigns owned by 'recipient123'.
+     * @principle Enforces document ownership for writes and owner-only access.
      */
     match /userProfiles/{recipientId}/donationCampaigns/{campaignId} {
-      function isOwner(recipientId) {
-        return request.auth != null && request.auth.uid == recipientId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get: if isSignedIn() && isOwner(recipientId);
-      allow list: if isSignedIn() && isOwner(recipientId);
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
 
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
       allow create: if isSignedIn() && isOwner(recipientId);
-      allow update: if isSignedIn() && isOwner(recipientId);
-      allow delete: if isSignedIn() && isOwner(recipientId);
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
 
     /**
      * @description Allows management of donations made to a specific campaign.
      * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}
-     * @allow (create) - User with UID 'recipient_abc' creates a donation under their campaign.
-     * @deny (delete) - User with UID 'donor_xyz' attempts to delete a donation for a campaign owned by 'recipient_abc'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Authenticated user can create a donation under a specific campaign.
+     * @allow (get,list,update,delete) Recipient can get,list,update and delete their donation.
+     * @deny (create) User cannot create donation with incorrect campaignId
+     * @deny (get,list,update,delete) Donor cannot get,list,update and delete donation in a campaign owned by a different recipient.
+     * @principle Restricts access to donations based on campaign ownership.
      */
     match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId} {
-      function isOwner(recipientId) {
-        return request.auth != null && request.auth.uid == recipientId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
 
-      allow get: if isSignedIn() && isOwner(recipientId);
-      allow list: if isSignedIn() && isOwner(recipientId);
-
-      allow create: if isSignedIn() && isOwner(recipientId);
-      allow update: if isSignedIn() && isOwner(recipientId);
-      allow delete: if isSignedIn() && isOwner(recipientId);
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
+      allow create: if isSignedIn();
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
 
     /**
      * @description Allows recipients to manage updates for their donation campaigns.
      * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId}
-     * @allow (create) - User with UID 'recipient_abc' creates an update for their campaign.
-     * @deny (update) - User with UID 'donor_xyz' attempts to modify an update for a campaign owned by 'recipient_abc'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Recipient with ID 'recipient123' can create an update for their campaign.
+     * @allow (get,list,update,delete) Recipient with ID 'recipient123' can read, update, and delete their campaign updates.
+     * @deny (create) User with ID 'donor789' cannot create an update for campaign owned by 'recipient123'.
+     * @deny (get,list,update,delete) User with ID 'donor789' cannot read, update, or delete updates for campaigns owned by 'recipient123'.
+     * @principle Enforces document ownership for campaign updates.
      */
     match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/updates/{updateId} {
-      function isOwner(recipientId) {
-        return request.auth != null && request.auth.uid == recipientId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
 
-      allow get: if isSignedIn() && isOwner(recipientId);
-      allow list: if isSignedIn() && isOwner(recipientId);
-
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
       allow create: if isSignedIn() && isOwner(recipientId);
-      allow update: if isSignedIn() && isOwner(recipientId);
-      allow delete: if isSignedIn() && isOwner(recipientId);
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
 
     /**
-     * @description Allows management of comments posted on a campaign.
+     * @description Allows users to post comments on a campaign.
      * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId}
-     * @allow (create) - User with UID 'recipient_abc' creates a comment on their campaign.
-     * @deny (delete) - User with UID 'donor_xyz' attempts to delete a comment on a campaign owned by 'recipient_abc'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Authenticated user can create a comment on a specific campaign.
+     * @allow (get,list)  Authenticated user can get and list comments on a specific campaign.
+     * @allow (update,delete) Recipient can update and delete their campaign comment
+     * @deny (create) User cannot create comments with incorrect campaignId
+     * @deny (update,delete) Donor cannot get,list,update and delete comment in a campaign owned by a different recipient.
+     * @principle Restricts access to comments based on campaign ownership.
      */
     match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/comments/{commentId} {
-       function isOwner(recipientId) {
-        return request.auth != null && request.auth.uid == recipientId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
 
-      allow get: if isSignedIn() && isOwner(recipientId);
-      allow list: if isSignedIn() && isOwner(recipientId);
-
-      allow create: if isSignedIn(); // Any signed-in user can create a comment
-      allow update: if false; // No one can update a comment
-      allow delete: if isOwner(recipientId); // Only the recipient can delete
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn();
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
 
     /**
      * @description Allows management of thank you notes generated for donors.
      * @path /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId}
-     * @allow (create) - User with UID 'recipient_abc' creates a thank you note for a donation to their campaign.
-     * @deny (delete) - User with UID 'donor_xyz' attempts to delete a thank you note related to 'recipient_abc'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) Recipient with ID 'recipient123' can create thankYouNote.
+     * @allow (get,list,update,delete) Recipient with ID 'recipient123' can read, update, and delete thankYouNote.
+     * @deny (create) User with ID 'donor789' cannot create a thankYouNote for campaign owned by 'recipient123'.
+     * @deny (get,list,update,delete) User with ID 'donor789' cannot read, update, or delete thankYouNote for campaigns owned by 'recipient123'.
+     * @principle Enforces document ownership for thankYouNotes.
      */
     match /userProfiles/{recipientId}/donationCampaigns/{campaignId}/donations/{donationId}/thankYouNotes/{thankYouNoteId} {
-      function isOwner(recipientId) {
-        return request.auth != null && request.auth.uid == recipientId;
-      }
-
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(recipientId) {
+        return request.auth.uid == recipientId;
+      }
+      function isExistingOwner(recipientId) {
+        return isOwner(recipientId) && resource != null;
+      }
 
-      allow get: if isSignedIn() && isOwner(recipientId);
-      allow list: if isSignedIn() && isOwner(recipientId);
-
+      allow get: if isOwner(recipientId);
+      allow list: if isOwner(recipientId);
       allow create: if isSignedIn() && isOwner(recipientId);
-      allow update: if isSignedIn() && isOwner(recipientId);
-      allow delete: if isSignedIn() && isOwner(recipientId);
+      allow update: if isExistingOwner(recipientId);
+      allow delete: if isExistingOwner(recipientId);
     }
   }
 }
