@@ -27,7 +27,8 @@ export default function DashboardPage() {
 
   const userCampaignsQuery = useMemoFirebase(() => {
     if (!loggedInUser) return null;
-    return query(collection(firestore, 'donationCampaigns'), where('recipientId', '==', loggedInUser.uid));
+    // Correctly query the subcollection within the user's profile
+    return collection(firestore, 'userProfiles', loggedInUser.uid, 'donationCampaigns');
   }, [firestore, loggedInUser]);
   const { data: userCampaigns, isLoading: areCampaignsLoading } = useCollection<Campaign>(userCampaignsQuery);
   
@@ -52,7 +53,6 @@ export default function DashboardPage() {
     return null; // Redirect is handled by useEffect
   }
   
-  // This check should use data from the user's Firestore profile in the future
   if (userProfile && userProfile.userType === 'recipient' && !userProfile.isVerified) {
     return (
       <div className="container mx-auto max-w-4xl px-4 py-12 text-center">
@@ -119,18 +119,21 @@ export default function DashboardPage() {
 function CampaignManager({ campaign, recipient }: { campaign: Campaign, recipient: User }) {
   const firestore = useFirestore();
   const campaignDonationsQuery = useMemoFirebase(() => {
-    if (!campaign) return null;
-    // Assuming donations are a subcollection of campaigns
-    return collection(firestore, 'donationCampaigns', campaign.id, 'donations');
-  }, [firestore, campaign]);
+    if (!campaign || !recipient) return null;
+    // Query donations subcollection within the specific campaign
+    return collection(firestore, 'userProfiles', recipient.id, 'donationCampaigns', campaign.id, 'donations');
+  }, [firestore, campaign, recipient]);
   
   const { data: campaignDonations, isLoading: areDonationsLoading } = useCollection<Donation>(campaignDonationsQuery);
 
-  // Fetching donor profiles for names - this can be optimized
-  const donorIds = campaignDonations?.map(d => d.donorId) || [];
+  const donorIds = useMemoFirebase(() => {
+    if(!campaignDonations) return [];
+    return campaignDonations.map(d => d.donorId).filter((id, index, self) => self.indexOf(id) === index && id);
+  },[campaignDonations]);
+
   const donorsQuery = useMemoFirebase(() => {
     if (!firestore || donorIds.length === 0) return null;
-    return query(collection(firestore, 'userProfiles'), where('id', 'in', donorIds));
+    return query(collection(firestore, 'userProfiles'), where('__name__', 'in', donorIds));
   }, [firestore, donorIds]);
   const { data: donors, isLoading: areDonorsLoading } = useCollection<User>(donorsQuery);
 
@@ -143,8 +146,9 @@ function CampaignManager({ campaign, recipient }: { campaign: Campaign, recipien
   const getDonorAvatar = (donorId: string, isAnonymous: boolean) => {
     if(isAnonymous) return null;
     const donor = donors?.find(d => d.id === donorId);
-    // Returning a placeholder for now, this could be dynamic in the future
-    return PlaceHolderImages.find(p => p.id === 'user-avatar-3');
+    // This could be made dynamic in the future
+    const userAvatar = PlaceHolderImages.find(p => p.id === 'user-avatar-3');
+    return userAvatar;
   }
 
   const progress = (campaign.currentAmount / campaign.targetAmount) * 100;
